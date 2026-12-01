@@ -1,6 +1,6 @@
-streamlit>=1.39.0
-geopandas>=1.0.0
-pyogrio>=0.9.0
-shapely>=2.0.0
-folium>=0.17.0
-streamlit-folium>=0.22.0
+streamlit
+geopandas
+pyogrio
+shapely
+folium
+streamlit-folium
