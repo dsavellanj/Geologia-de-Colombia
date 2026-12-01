@@ -1,0 +1,7 @@
+streamlit
+geopandas
+fiona
+folium
+streamlit-folium
+pyogrio
+shapely
