@@ -8,6 +8,7 @@ import folium
 from streamlit_folium import st_folium
 
 st.set_page_config(page_title="Geología de Colombia", layout="wide")
+
 st.title("Explorador de Geodatabase - Mapa Geológico de Colombia")
 
 uploaded_file = st.file_uploader(
@@ -19,10 +20,10 @@ if uploaded_file:
     temp_dir = tempfile.mkdtemp()
     zip_path = os.path.join(temp_dir, uploaded_file.name)
 
-    with open(zip_path, 'wb') as f:
+    with open(zip_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
 
-    with zipfile.ZipFile(zip_path, 'r') as z:
+    with zipfile.ZipFile(zip_path, "r") as z:
         z.extractall(temp_dir)
 
     gdb_path = None
@@ -36,38 +37,67 @@ if uploaded_file:
         st.error('No se encontró una geodatabase (.gdb).')
         st.stop()
 
-    capas_df = pyogrio.list_layers(gdb_path)
-    capas = capas_df[:,0].tolist()
+    capas_info = pyogrio.list_layers(gdb_path)
+    capas = sorted(capas_info[:, 0].tolist())
 
     st.subheader('Capas disponibles')
     st.write(capas)
 
-    capa_attr = st.selectbox('Seleccione una capa para ver atributos', capas)
+    capa_attr = st.selectbox(
+        'Seleccione una capa para ver atributos',
+        capas
+    )
 
     if capa_attr:
-        gdf = gpd.read_file(gdb_path, layer=capa_attr)
-        st.write(list(gdf.columns))
+        gdf_attr = gpd.read_file(gdb_path, layer=capa_attr)
+        atributos = sorted(gdf_attr.columns.tolist())
+        st.subheader('Atributos de la capa')
+        st.write(atributos)
 
-    capa_mapa = st.selectbox('Seleccione la capa de polígonos geológicos', capas, key='mapa')
+    st.subheader('Mapa geológico')
+
+    capa_mapa = st.selectbox(
+        'Seleccione la capa de polígonos geológicos',
+        capas,
+        key='mapa'
+    )
 
     if st.button('Graficar mapa'):
         try:
             gdf = gpd.read_file(gdb_path, layer=capa_mapa)
-            gdf = gdf.to_crs(4326)
-            centro = [gdf.total_bounds[1:4:2].mean(), gdf.total_bounds[0:3:2].mean()]
+            gdf = gdf.to_crs(epsg=4326)
 
-            m = folium.Map(location=centro, zoom_start=5, tiles='OpenTopoMap')
+            xmin, ymin, xmax, ymax = gdf.total_bounds
+            centro = [(ymin + ymax) / 2, (xmin + xmax) / 2]
+
+            m = folium.Map(
+                location=centro,
+                zoom_start=5,
+                tiles='OpenTopoMap',
+                control_scale=True
+            )
 
             folium.GeoJson(
-                gdf,
-                style_function=lambda x: {
+                gdf.__geo_interface__,
+                style_function=lambda feature: {
                     'fillOpacity': 0,
                     'color': 'black',
                     'weight': 1
-                }
+                },
+                name='Unidades geológicas'
             ).add_to(m)
 
-            st_folium(m, height=700, width=None)
+            m.fit_bounds([[ymin, xmin], [ymax, xmax]])
+            folium.LayerControl().add_to(m)
+
+            st_folium(
+                m,
+                width=None,
+                height=750,
+                returned_objects=[]
+            )
 
         except Exception as e:
-            st.error(str(e))
+            st.error(f'Error al graficar el mapa: {e}')
+else:
+    st.info('Cargue una geodatabase para comenzar.')
